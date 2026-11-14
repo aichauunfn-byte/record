@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>語音待辦</title>
+<meta name="theme-color" content="#2a56d9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="語音待辦">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --bg:#eceff3; --surface:#ffffff; --sunken:#e1e7ee; --ink:#121c27; --muted:#566676; --line:#d1d9e2;
+  --accent:#2a56d9; --accent-ink:#ffffff; --accent-soft:#dfe7fc; --accent-text:#1f43b3;
+  --rec:#d4352a; --on-rec:#ffffff; --rec-soft:#fbe4e1;
+  --ok:#18805f; --warn:#a85e08; --warn-soft:#fbeed8;
+  --shadow:0 1px 2px rgba(18,28,39,.14);
+  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0d131a; --surface:#141c25; --sunken:#1b2531; --ink:#e7edf3; --muted:#92a1b0; --line:#273341;
+    --accent:#6f93ff; --accent-ink:#0b1220; --accent-soft:#1c2b52; --accent-text:#a9bfff;
+    --rec:#ff6a5c; --on-rec:#1a0705; --rec-soft:#3a1d1b;
+    --ok:#3fbf95; --warn:#e2a04a; --warn-soft:#3a2b12;
+    --shadow:0 1px 2px rgba(0,0,0,.55);
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-tap-highlight-color:transparent}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.65 var(--font-body); -webkit-text-size-adjust:100%;
+  padding-top:max(16px,env(safe-area-inset-top,0px));
+  padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{max-width:1040px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;margin-bottom:16px}
+.top-l{display:flex;flex-direction:column}
+h1{margin:0;font-size:1.55rem;line-height:1.3;font-weight:700;letter-spacing:.04em}
+.date{margin:0;font:12px/1.4 var(--font-mono);color:var(--muted);letter-spacing:.03em}
+.top-r{display:flex;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:900px){
+  .grid{grid-template-columns:380px minmax(0,1fr);gap:24px;align-items:start}
+  .capture{position:sticky;top:20px}
+}
+.label{font:500 11px/1.4 var(--font-mono);letter-spacing:.1em;color:var(--muted)}
+.capture{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.cap-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.state{font:500 11px/1 var(--font-mono);letter-spacing:.08em;padding:5px 9px;border-radius:999px;background:var(--sunken);color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.state::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.state[data-s="listen"]{background:var(--rec-soft);color:var(--rec)}
+.mic-row{display:flex;align-items:center;gap:14px;min-width:0}
+.mic{flex:none;width:68px;height:68px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:var(--shadow)}
+.mic:active{transform:scale(.96)}
+.listening .mic{background:var(--rec);color:var(--on-rec);animation:ring 1.6s ease-out infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--rec) 45%,transparent)}100%{box-shadow:0 0 0 16px transparent}}
+.wave{display:flex;align-items:center;gap:3px;height:36px;flex:none}
+.wave i{display:block;width:3px;height:6px;border-radius:2px;background:var(--line)}
+.listening .wave i{background:var(--rec);animation:bar 1s ease-in-out infinite;animation-delay:calc(var(--i) * -.11s)}
+@keyframes bar{0%,100%{height:6px}50%{height:28px}}
+.hint{margin:0;font-size:13px;line-height:1.5;color:var(--muted);min-width:0}
+.notice{margin:0;font-size:13px;line-height:1.55;padding:9px 11px;border-radius:8px;background:var(--warn-soft);color:var(--warn)}
+.live{margin:0;font-size:14px;color:var(--muted);font-style:italic;padding-left:10px;border-left:2px solid var(--rec);overflow-wrap:anywhere}
+.field{display:flex;flex-direction:column;gap:6px}
+textarea{width:100%;min-height:90px;resize:vertical;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;line-height:1.6;font-size:16px}
+textarea::placeholder{color:var(--muted)}
+.pad-actions{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap}
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer}
+.switch input{width:16px;height:16px;accent-color:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 14px;font-size:14px;font-weight:500}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.sm{padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+.preview{display:flex;flex-direction:column;gap:8px}
+.preview ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pv{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.pv .t{overflow-wrap:anywhere}
+.pv-empty{margin:0;font-size:13px;color:var(--muted)}
+.examples{display:flex;flex-direction:column;gap:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:8px;padding:5px 10px;font-size:13px;text-align:left;color:var(--ink);line-height:1.45}
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag{font:500 12px/1.7 var(--font-mono);padding:0 7px;border-radius:5px;background:var(--accent-soft);color:var(--accent-text);white-space:nowrap;text-decoration:none}
+.tagbtn{border:0;cursor:pointer}
+.tagbtn.add{background:transparent;border:1px dashed var(--line);color:var(--muted);padding:0 6px}
+.tag.cal{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.due-edit{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.due-edit input{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:14px var(--font-mono);min-width:0}
+.tag.late{background:var(--warn-soft);color:var(--warn)}
+.tag.pri{background:var(--rec-soft);color:var(--rec)}
+.ledger{min-width:0;display:flex;flex-direction:column;gap:14px}
+.ledger-head{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.counts{margin:0;font-size:14px}
+.counts b{font:500 15px var(--font-mono);font-variant-numeric:tabular-nums}
+.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--sunken);border-radius:9px;padding:2px}
+.seg button{border:0;background:transparent;padding:4px 11px;border-radius:7px;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.link{border:0;background:transparent;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:4px 2px}
+.group{display:flex;flex-direction:column;gap:6px}
+.group h2{margin:0;display:flex;align-items:baseline;gap:8px;font:500 11.5px/1.4 var(--font-mono);letter-spacing:.1em;color:var(--muted)}
+.group.late h2{color:var(--warn)}
+.rows{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:26px minmax(0,1fr) 32px;gap:10px;align-items:start;padding:10px 8px 10px 12px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row.fresh{animation:flash 1.2s ease-out}
+@keyframes flash{from{background:var(--accent-soft)}to{background:transparent}}
+.check{width:22px;height:22px;margin-top:2px;border-radius:6px;border:2px solid var(--muted);background:transparent;display:grid;place-items:center;padding:0;color:transparent}
+.done .check{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.body{display:flex;flex-direction:column;gap:4px;min-width:0}
+.txt{border:0;background:transparent;padding:0;text-align:left;font-size:15px;line-height:1.6;overflow-wrap:anywhere;cursor:text}
+.done .txt{text-decoration:line-through;color:var(--muted)}
+.edit{width:100%;background:var(--bg);border:1px solid var(--accent);border-radius:6px;padding:2px 8px;line-height:1.6;font-size:16px}
+.del{width:32px;height:32px;border:0;background:transparent;border-radius:8px;color:var(--muted);display:grid;place-items:center;padding:0}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:22px 18px;color:var(--muted)}
+.empty p{margin:0}
+.empty p+p{margin-top:6px;font-size:13px}
+.remind-set{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
+.remind-set select{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-size:13px}
+.remind-note{margin:-6px 0 0;font-size:12px;color:var(--muted)}
+.overlay{position:fixed;inset:0;z-index:30;background:rgba(8,14,22,.55);display:grid;place-items:center;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.panel{width:min(440px,100%);max-height:100%;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:8px;animation:pop .18s ease-out}
+@keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+.panel h2{margin:0 0 4px;font-size:1.1rem;display:flex;align-items:center;gap:8px}
+.panel.alert h2::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--rec);animation:ring 1.6s ease-out infinite}
+.panel ul{list-style:none;margin:0;padding:0}
+.panel p{margin:0;font-size:14px;color:var(--muted)}
+.remind-item{display:flex;flex-direction:column;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.remind-item:first-child{border-top:0}
+.rtxt{display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-size:16px;overflow-wrap:anywhere}
+.ractions{display:flex;flex-wrap:wrap;gap:8px}
+.panel-foot{display:flex;justify-content:flex-end;gap:8px;padding-top:6px;flex-wrap:wrap}
+.menu-sec{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.menu-sec:first-of-type{border-top:0}
+.menu-sec .row2{display:flex;flex-wrap:wrap;gap:8px}
+.toast{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;pointer-events:none;
+  padding:0 max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));z-index:40}
+.toast .box{pointer-events:auto;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--bg);border-radius:10px;padding:9px 12px 9px 16px;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.28);max-width:100%}
+.toast button{border:0;background:transparent;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:2px 4px}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .listening .wave i{height:16px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="top-l">
+      <h1>語音待辦</h1>
+      <p class="date" id="today"></p>
+    </div>
+    <div class="top-r">
+      <button class="btn sm primary" id="installBtn" type="button" hidden>安裝 App</button>
+      <button class="btn sm" id="menuBtn" type="button" aria-label="設定與備份">設定</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="capture" id="capture" aria-label="語音輸入">
+      <div class="cap-head">
+        <span class="label">收音</span>
+        <span class="state" id="state" data-s="idle">待機</span>
+      </div>
+      <div class="mic-row">
+        <button class="mic" id="mic" type="button" aria-pressed="false" aria-label="開始語音輸入"></button>
+        <div class="wave" id="wave" aria-hidden="true"></div>
+        <p class="hint" id="hint"></p>
+      </div>
+      <p class="notice" id="notice" role="status" hidden></p>
+      <p class="live" id="live" hidden></p>
+      <div class="field">
+        <label class="label" for="pad">逐字稿 / 輸入</label>
+        <textarea id="pad" rows="3" placeholder="用說的，或直接打字。例：明天下午三點跟客戶開會，還有下週一前寄出報價單"></textarea>
+      </div>
+      <div class="pad-actions">
+        <label class="switch"><input type="checkbox" id="auto" checked> 停頓 2 秒自動加入</label>
+        <button class="btn primary" id="add" type="button" disabled>加入</button>
+      </div>
+      <div class="preview">
+        <span class="label">即時解析</span>
+        <ul id="preview"></ul>
+      </div>
+      <div class="examples" id="exBox">
+        <span class="label">試試看</span>
+        <div class="chips" id="chips"></div>
+      </div>
+    </section>
+
+    <section class="ledger" aria-label="待辦清單">
+      <div class="ledger-head">
+        <p class="counts" id="counts"></p>
+        <div class="tools">
+          <div class="seg" role="group" aria-label="篩選">
+            <button type="button" data-f="all" aria-pressed="true">全部</button>
+            <button type="button" data-f="open" aria-pressed="false">未完成</button>
+            <button type="button" data-f="done" aria-pressed="false">已完成</button>
+          </div>
+          <button class="link" id="clearDone" type="button" hidden>清除已完成</button>
+        </div>
+      </div>
+      <div class="remind-set">
+        <label class="switch"><input type="checkbox" id="remOn" checked> 到時跳出提醒</label>
+        <label class="switch" for="lead">提前
+          <select id="lead"><option value="0">準時</option><option value="5">5 分鐘</option><option value="10">10 分鐘</option><option value="30">30 分鐘</option></select>
+        </label>
+        <button class="link" id="notifBtn" type="button" hidden>開啟系統通知</button>
+        <button class="link" id="testRem" type="button">測試提醒</button>
+      </div>
+      <p class="remind-note">App 開著時會跳提醒；沒指定時間的事項在當天 09:00 提醒。要關掉 App 也收得到，請按項目旁的「📅 日曆」加到 Google 日曆。</p>
+      <div id="groups"></div>
+    </section>
+  </main>
+</div>
+
+<div class="overlay" id="remind" hidden>
+  <div class="panel alert" role="alertdialog" aria-modal="true" aria-labelledby="remTitle">
+    <h2 id="remTitle">待辦提醒</h2>
+    <ul id="remList"></ul>
+    <div class="panel-foot"><button class="btn" id="remAll" type="button">全部知道了</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="menu" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+    <h2 id="menuTitle">設定與備份</h2>
+    <div class="menu-sec">
+      <span class="label">備份</span>
+      <p>資料只存在這支手機的 App 裡。換手機或清除瀏覽器資料前，請先匯出備份檔。</p>
+      <div class="row2">
+        <button class="btn" id="exportBtn" type="button">匯出備份</button>
+        <button class="btn" id="importBtn" type="button">匯入備份</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+    </div>
+    <div class="menu-sec">
+      <span class="label">日曆</span>
+      <label class="switch"><input type="checkbox" id="calAuto"> 新增有日期的待辦時，自動開啟「加到 Google 日曆」</label>
+    </div>
+    <div class="menu-sec">
+      <span class="label">安裝到桌面</span>
+      <p id="installHelp"></p>
+    </div>
+    <div class="menu-sec">
+      <span class="label">版本</span>
+      <p id="verTxt"></p>
+    </div>
+    <div class="panel-foot"><button class="btn primary" id="menuClose" type="button">完成</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toastWrap" hidden><div class="box"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>復原</button></div></div>
+
+<script>
+(() => {
+'use strict';
+const VERSION = '1.0.0';
+
+/* ---------- 語句解析 ---------- */
+const CNN = {零:0,〇:0,一:1,二:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
+function toNum(s){
+  if(/^\d+$/.test(s)) return +s;
+  if(s==='十') return 10;
+  let m = s.match(/^十([一二三四五六七八九])$/); if(m) return 10+CNN[m[1]];
+  m = s.match(/^([一二兩三四五六七八九])十([一二三四五六七八九])?$/); if(m) return CNN[m[1]]*10+(m[2]?CNN[m[2]]:0);
+  if(s.length===1 && s in CNN) return CNN[s];
+  return NaN;
+}
+const NUMP = '(?:\\d{1,2}|十[一二三四五六七八九]?|[一二兩三四五六七八九]十[一二三四五六七八九]?|[零〇一二兩三四五六七八九])';
+const PERIOD = '(?:凌晨|上午|早上|早晨|中午|下午|傍晚|晚上)';
+const RE_COLON = new RegExp('(' + PERIOD + ')?\\s*(\\d{1,2})\\s*[:：]\\s*(\\d{2})');
+const RE_DIAN = new RegExp('(' + PERIOD + ')?\\s*(' + NUMP + ')\\s*[點時]\\s*(?:(半)|(' + NUMP + ')\\s*分|整)?');
+const RE_REL = /大後天|後天|明天|明日|明早|明晚|今天|今日|今晚|今早/;
+const REL = {大後天:3,後天:2,明天:1,明日:1,明早:1,明晚:1,今天:0,今日:0,今晚:0,今早:0};
+const RE_MD = new RegExp('(' + NUMP + ')\\s*月\\s*(' + NUMP + ')\\s*[日號]?');
+const RE_D = new RegExp('(' + NUMP + ')\\s*號');
+const RE_WD = /(下|這|本)?\s*(?:週|周|星期|禮拜)\s*([一二三四五六日天])/;
+const WD = {一:0,二:1,三:2,四:3,五:4,六:5,日:6,天:6};
+const RE_EVERY = /每(?:天|日|週|周|個?月|年|星期|禮拜)/;
+const SPLIT = /[\n。；;!！?？]+|[，,\s]*(?:還有|然後|接著|另外|再來|以及|還要|還得|同時)[，,\s]*|[，,、]\s*(?=(?:大後天|後天|明天|明日|明早|明晚|今天|今日|今晚|今早|[下這本]?\s*(?:週|周|星期|禮拜)[一二三四五六日天]|(?:\d{1,2}|[一二三四五六七八九十]{1,3})\s*月\s*(?:\d{1,2}|[一二三四五六七八九十]{1,3})))/;
+const FILL = /^(?:請|麻煩)?(?:提醒我|提醒|記得|別忘了|不要忘記|不要忘了|幫我|我要|我得|我需要|我想要|需要|待辦事項|待辦|代辦|還要|要(?![求點不是緊]))+/;
+const TAIL = /(?:謝謝|拜託|喔|哦|啦|吧|啊|嘛)+$/;
+const PRI = /緊急|急件|盡快|儘快|馬上|立刻|優先/;
+
+const p2 = n => String(n).padStart(2,'0');
+function addDays(d,n){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()+n); }
+function iso(d){ return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); }
+function tidy(t){
+  return t.replace(/\s+/g,' ')
+    .replace(/^[\s,，、。:：;；.\-]+/,'')
+    .replace(/^(?:的時候|時候|之前|以前|前|的)+/,'')
+    .replace(/[\s,，、。:：;；]+$/,'')
+    .trim();
+}
+function hour24(h,p){
+  if(p==='下午'||p==='傍晚'||p==='晚上'){ if(h<12) h+=12; }
+  else if(p==='中午'){ if(h<11) h+=12; }
+  else if(p==='凌晨'){ if(h===12) h=0; }
+  else if(!p && h>=1 && h<=6){ h+=12; }
+  return h;
+}
+function parseWhen(s, now){
+  if(RE_EVERY.test(s)) return {rest:s,date:null,time:null};
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let t = s, date = null, time = null, m;
+  if((m = t.match(RE_REL))){
+    date = addDays(base, REL[m[0]]); t = t.replace(m[0],' ');
+  } else if((m = t.match(RE_MD))){
+    const mo = toNum(m[1]), d = toNum(m[2]);
+    if(mo>=1 && mo<=12 && d>=1 && d<=31){
+      let dt = new Date(base.getFullYear(), mo-1, d);
+      if(dt < base) dt = new Date(base.getFullYear()+1, mo-1, d);
+      date = dt; t = t.replace(m[0],' ');
+    }
+  } else if((m = t.match(RE_WD))){
+    const idx = WD[m[2]], dow = (base.getDay()+6)%7;
+    let dt = addDays(addDays(base,-dow), idx + (m[1]==='下' ? 7 : 0));
+    if(!m[1] && dt < base) dt = addDays(dt,7);
+    date = dt; t = t.replace(m[0],' ');
+  } else if((m = t.match(RE_D))){
+    const d = toNum(m[1]);
+    if(d>=1 && d<=31){
+      let dt = new Date(base.getFullYear(), base.getMonth(), d);
+      if(dt < base) dt = new Date(base.getFullYear(), base.getMonth()+1, d);
+      date = dt; t = t.replace(m[0],' ');
+    }
+  }
+  let tm = t.match(RE_COLON), h = NaN, mi = 0;
+  if(tm){ h = +tm[2]; mi = +tm[3]; }
+  else if((tm = t.match(RE_DIAN))){
+    h = toNum(tm[2]);
+    mi = tm[3] ? 30 : (tm[4] ? toNum(tm[4]) : 0);
+  }
+  if(tm && !isNaN(h) && !isNaN(mi)){
+    h = hour24(h, tm[1]);
+    if(h>=0 && h<=23 && mi>=0 && mi<=59){
+      time = p2(h)+':'+p2(mi); t = t.replace(tm[0],' ');
+      if(!date) date = base;
+    }
+  }
+  return {rest:t, date:date ? iso(date) : null, time};
+}
+function splitSegments(text){
+  return text.replace(/\r/g,'').split(SPLIT).map(x => x && x.trim()).filter(Boolean);
+}
+function parseText(text, now){
+  now = now || new Date();
+  return splitSegments(text).map(seg => {
+    let s = seg.replace(/^\s*(?:[-*•・·]|\d+[.、)）])\s*/,'');
+    s = tidy(s).replace(FILL,'');
+    const w = parseWhen(s, now);
+    let title = tidy(w.rest).replace(FILL,'');
+    title = tidy(tidy(title).replace(/[，,、\s]*(?:很?緊急|急件|盡快|儘快)$/,'').replace(TAIL,''));
+    if(!title) title = tidy(seg);
+    return {text:title, date:w.date, time:w.time, pri:PRI.test(seg)};
+  }).filter(x => x.text.length >= 2);
+}
+
+/* ---------- 工具 ---------- */
+const $ = id => document.getElementById(id);
+const KEY = 'voice-todo-v1';
+const DAYS = ['日','一','二','三','四','五','六'];
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const fromISO = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+const diffDays = (a,b) => Math.round((b-a)/864e5);
+function h(tag, props, ...kids){
+  const e = document.createElement(tag);
+  if(props) for(const k in props){
+    const v = props[k];
+    if(k==='class') e.className = v;
+    else if(k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if(v===true) e.setAttribute(k,'');
+    else if(v!==false && v!=null) e.setAttribute(k,v);
+  }
+  for(const c of kids.flat()) if(c!=null) e.append(c);
+  return e;
+}
+const SVG_MIC = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const SVG_STOP = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>';
+const SVG_CHECK = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SVG_DEL = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+/* ---------- 狀態 ---------- */
+let items = [];
+let auto = true, filter = 'all', editing = null, dueEditing = null, interim = '', composing = false;
+let remOn = true, lead = 0, calAuto = false;
+const fresh = new Set();
+
+const pad = $('pad'), addBtn = $('add');
+$('mic').innerHTML = SVG_MIC;
+const wave = $('wave');
+for(let i=0;i<11;i++){ const b = document.createElement('i'); b.style.setProperty('--i', i); wave.append(b); }
+function paintDate(){ $('today').textContent = new Date().toLocaleDateString('zh-TW',{month:'long',day:'numeric',weekday:'short'}); }
+paintDate();
+
+/* ---------- 儲存 ---------- */
+const validItem = it => it && typeof it.id==='string' && typeof it.text==='string';
+function applyData(d){
+  if(!d || !Array.isArray(d.items)) return false;
+  items = d.items.filter(validItem).map(it => { const x = {...it}; delete x.cal; delete x.calErr; return x; });
+  if(typeof d.auto==='boolean') auto = d.auto;
+  if(typeof d.remOn==='boolean') remOn = d.remOn;
+  if([0,5,10,30].includes(d.lead)) lead = d.lead;
+  if(typeof d.calAuto==='boolean') calAuto = d.calAuto;
+  return true;
+}
+function loadLocal(){ try{ applyData(JSON.parse(localStorage.getItem(KEY) || 'null')); }catch(_){} }
+function body(){ return {v:1, auto, remOn, lead, calAuto, items: items.map(it => ({...it}))}; }
+function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(body())); }catch(_){ toast('儲存失敗，手機空間可能不足'); } }
+try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(_){}
+
+/* ---------- 提示 ---------- */
+let toastTimer = null, undoFn = null;
+function toast(msg, undo){
+  $('toastMsg').textContent = msg;
+  undoFn = undo || null;
+  $('toastUndo').hidden = !undo;
+  $('toastWrap').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toastWrap').hidden = true; undoFn = null; }, 6000);
+}
+$('toastUndo').addEventListener('click', () => { if(undoFn) undoFn(); undoFn = null; $('toastWrap').hidden = true; });
+
+/* ---------- Google 日曆連結 ---------- */
+function calStamp(dt){ return dt.getFullYear()+p2(dt.getMonth()+1)+p2(dt.getDate())+'T'+p2(dt.getHours())+p2(dt.getMinutes())+'00'; }
+function calUrl(it){
+  const [y,m,d] = it.date.split('-').map(Number);
+  let dates;
+  if(it.time){
+    const [hh,mm] = it.time.split(':').map(Number);
+    dates = calStamp(new Date(y,m-1,d,hh,mm)) + '/' + calStamp(new Date(y,m-1,d,hh,mm+30));
+  } else {
+    const s = new Date(y,m-1,d), e = addDays(s,1);
+    dates = iso(s).replace(/-/g,'') + '/' + iso(e).replace(/-/g,'');
+  }
+  let tz = 'Asia/Taipei'; try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; }catch(_){}
+  const q = new URLSearchParams({action:'TEMPLATE', text:it.text, dates, ctz:tz, details:'由「語音待辦」建立'});
+  return 'https://calendar.google.com/calendar/render?' + q.toString();
+}
+function openCal(it){
+  if(!it.date) return;
+  window.open(calUrl(it), '_blank', 'noopener');
+  it.calAdded = true; persist(); render();
+}
+
+/* ---------- 項目操作 ---------- */
+function uid(){ return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function commitText(txt){
+  const parsed = parseText(txt);
+  if(!parsed.length) return 0;
+  const now = Date.now(), added = [];
+  for(const p of parsed){
+    if(items.some(x => !x.done && x.text===p.text && x.date===p.date && x.time===p.time && now-x.created < 15000)) continue;
+    const it = {id:uid(), text:p.text, done:false, date:p.date, time:p.time, pri:p.pri, created:now+added.length};
+    const tgt = targetMs(it);
+    if(tgt!=null && tgt <= now) it.reminded = now;
+    items.push(it); added.push(it); fresh.add(it.id);
+  }
+  if(!added.length) return 0;
+  render(); persist();
+  setTimeout(() => added.forEach(i => fresh.delete(i.id)), 1500);
+  const ids = added.map(x => x.id);
+  toast('已加入 ' + added.length + ' 項', () => { items = items.filter(x => !ids.includes(x.id)); render(); persist(); });
+  if(calAuto){ const first = added.find(x => x.date); if(first) openCal(first); }
+  return added.length;
+}
+function commitPad(){
+  clearTimeout(autoTimer);
+  if(composing) return;
+  if(commitText(pad.value)) pad.value = '';
+  updatePreview();
+}
+function toggle(id){ const it = items.find(x => x.id===id); if(!it) return; it.done = !it.done; render(); persist(); }
+function remove(id){
+  const idx = items.findIndex(x => x.id===id); if(idx<0) return;
+  const [it] = items.splice(idx,1);
+  render(); persist();
+  toast('已刪除一項', () => { items.splice(Math.min(idx,items.length),0,it); render(); persist(); });
+}
+function saveEdit(id, val){
+  if(editing!==id) return;
+  editing = null;
+  const it = items.find(x => x.id===id);
+  const v = val.trim();
+  if(it && v && v!==it.text){ it.text = v; persist(); }
+  render();
+}
+
+/* ---------- 畫面 ---------- */
+function fmtDue(it, today){
+  if(!it.date) return null;
+  const d = fromISO(it.date), n = diffDays(today,d);
+  let label = n===0 ? '今天' : n===1 ? '明天' : n===2 ? '後天' : (d.getMonth()+1)+'/'+d.getDate()+' 週'+DAYS[d.getDay()];
+  if(it.time) label += ' ' + it.time;
+  return {label, late: n<0 && !it.done};
+}
+function tagsFor(it, today){
+  const out = [], due = fmtDue(it, today);
+  if(due) out.push(h('span',{class:'tag'+(due.late?' late':'')}, due.label));
+  if(it.pri) out.push(h('span',{class:'tag pri'}, '緊急'));
+  return out;
+}
+const ORDER = ['late','today','tom','later','none','done'];
+const NAMES = {late:'已逾期',today:'今天',tom:'明天',later:'之後',none:'未排程',done:'已完成'};
+function bucketOf(it, today){
+  if(it.done) return 'done';
+  if(!it.date) return 'none';
+  const n = diffDays(today, fromISO(it.date));
+  return n<0 ? 'late' : n===0 ? 'today' : n===1 ? 'tom' : 'later';
+}
+function cmp(a,b){
+  return (a.date||'9999').localeCompare(b.date||'9999')
+    || (a.time||'99:99').localeCompare(b.time||'99:99')
+    || (b.pri?1:0)-(a.pri?1:0)
+    || a.created-b.created;
+}
+function row(it, today){
+  const cb = h('button',{class:'check',type:'button',role:'checkbox','aria-checked':String(it.done),
+    'aria-label':(it.done?'標為未完成：':'標為完成：')+it.text, onclick:() => toggle(it.id)});
+  cb.innerHTML = SVG_CHECK;
+  const del = h('button',{class:'del',type:'button','aria-label':'刪除：'+it.text,onclick:() => remove(it.id)});
+  del.innerHTML = SVG_DEL;
+  let main;
+  if(editing===it.id){
+    main = h('input',{class:'edit',type:'text',value:it.text,'aria-label':'編輯待辦',
+      onkeydown:e => {
+        if(e.isComposing || e.keyCode===229) return;
+        if(e.key==='Enter') saveEdit(it.id, e.target.value);
+        else if(e.key==='Escape'){ editing = null; render(); }
+      },
+      onblur:e => saveEdit(it.id, e.target.value)});
+  } else {
+    main = h('button',{class:'txt',type:'button',title:'點一下編輯',onclick:() => { editing = it.id; render(); }}, it.text);
+  }
+  return h('li',{class:'row'+(it.done?' done':'')+(fresh.has(it.id)?' fresh':'')},
+    cb, h('div',{class:'body'}, main, dueRow(it, today)), del);
+}
+function dueRow(it, today){
+  if(dueEditing===it.id){
+    const d = h('input',{type:'date',value:it.date||'','aria-label':'日期'});
+    const t = h('input',{type:'time',value:it.time||'','aria-label':'時間'});
+    return h('div',{class:'due-edit'}, d, t,
+      h('button',{class:'btn primary sm',type:'button',onclick:() => saveDue(it.id, d.value, t.value)}, '儲存'),
+      h('button',{class:'btn sm',type:'button',onclick:() => { dueEditing = null; render(); }}, '取消'),
+      it.date ? h('button',{class:'link',type:'button',onclick:() => saveDue(it.id,'','')}, '清除日期') : null);
+  }
+  const due = fmtDue(it, today);
+  const kids = [h('button',{class:'tag tagbtn'+(due ? (due.late ? ' late' : '') : ' add'),type:'button',
+    'aria-label': due ? '修改日期與時間：' + due.label : '設定日期與時間',
+    onclick:() => { dueEditing = it.id; render(); }}, due ? due.label : '＋ 日期')];
+  if(it.pri) kids.push(h('span',{class:'tag pri'},'緊急'));
+  if(due && !it.done) kids.push(h('button',{class:'tag tagbtn cal',type:'button','aria-label':'加到 Google 日曆：'+it.text,
+    onclick:() => openCal(it)}, it.calAdded ? '📅 已加日曆' : '📅 日曆'));
+  return h('div',{class:'tags'}, kids);
+}
+function saveDue(id, date, time){
+  dueEditing = null;
+  const it = items.find(x => x.id===id);
+  if(!it){ render(); return; }
+  if(time && !date) date = iso(startOfDay(new Date()));
+  const changed = it.date !== (date||null) || it.time !== (date ? (time||null) : null);
+  it.date = date || null;
+  it.time = date ? (time || null) : null;
+  delete it.snooze; it.reminded = 0;
+  if(changed && it.calAdded){ it.calAdded = false; toast('日期已改，日曆上的舊活動請自行刪除，再按「📅 日曆」重新加入'); }
+  const tgt = targetMs(it);
+  if(tgt!=null && tgt <= Date.now()) it.reminded = Date.now();
+  render(); persist();
+}
+function render(){
+  const today = startOfDay(new Date());
+  const open = items.filter(x => !x.done).length, done = items.length - open;
+  $('counts').replaceChildren(h('b',null,String(open)),' 項待辦 · ',h('b',null,String(done)),' 項完成');
+  $('clearDone').hidden = done===0;
+  $('exBox').hidden = items.length > 3;
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f===filter)));
+  const buckets = {late:[],today:[],tom:[],later:[],none:[],done:[]};
+  for(const it of items){
+    if(filter==='open' && it.done) continue;
+    if(filter==='done' && !it.done) continue;
+    buckets[bucketOf(it,today)].push(it);
+  }
+  const nodes = [];
+  for(const k of ORDER){
+    const list = buckets[k]; if(!list.length) continue;
+    list.sort(k==='done' ? (a,b) => b.created-a.created : cmp);
+    nodes.push(h('section',{class:'group '+k},
+      h('h2',null,NAMES[k],h('span',null,String(list.length))),
+      h('ul',{class:'rows'}, list.map(it => row(it,today)))));
+  }
+  if(!nodes.length){
+    nodes.push(h('div',{class:'empty'},
+      h('p',null, items.length ? '這個篩選下沒有項目。' : '還沒有待辦事項。'),
+      items.length ? null : h('p',null,'按下麥克風說一句話，或點上方的範例，項目會依日期與時間自動整理。')));
+  }
+  $('groups').replaceChildren(...nodes);
+  if(editing){ const ed = document.querySelector('.edit'); if(ed){ ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length); } }
+}
+function updatePreview(){
+  const typed = parseText(pad.value);
+  const txt = (pad.value + (interim ? ' ' + interim : '')).trim();
+  const list = txt ? parseText(txt) : [];
+  const ul = $('preview');
+  if(!list.length){
+    ul.replaceChildren(h('li',{class:'pv-empty'},'說話或輸入後，這裡會即時顯示將加入的項目。'));
+  } else {
+    const today = startOfDay(new Date());
+    ul.replaceChildren(...list.map(p => {
+      const tg = tagsFor({date:p.date, time:p.time, pri:p.pri, done:false}, today);
+      return h('li',{class:'pv'}, h('span',{class:'t'},p.text), tg.length ? h('div',{class:'tags'},tg) : null);
+    }));
+  }
+  addBtn.disabled = typed.length===0;
+  addBtn.textContent = typed.length ? '加入 ' + typed.length + ' 項' : '加入';
+}
+
+/* ---------- 打字 / 鍵盤語音 ---------- */
+let autoTimer = null;
+pad.addEventListener('compositionstart', () => { composing = true; });
+pad.addEventListener('compositionend', () => { composing = false; schedule(); });
+pad.addEventListener('input', () => { updatePreview(); schedule(); });
+function schedule(){
+  clearTimeout(autoTimer);
+  if(auto && !composing && parseText(pad.value).length) autoTimer = setTimeout(commitPad, 2000);
+}
+pad.addEventListener('keydown', e => {
+  if(e.key==='Enter' && !e.shiftKey && !e.isComposing && e.keyCode!==229){ e.preventDefault(); commitPad(); }
+});
+addBtn.addEventListener('click', commitPad);
+$('auto').addEventListener('change', e => { auto = e.target.checked; persist(); schedule(); });
+
+/* ---------- 語音辨識 ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, want = false, lastStart = 0;
+const HINT_IDLE = '按下麥克風，直接說出要做的事。說完一段，清單就會長出新項目。';
+const HINT_LIVE = '請說話。停頓一下，這段話就會變成待辦。';
+function setState(s){
+  $('state').dataset.s = s;
+  $('state').textContent = s==='listen' ? '收音中' : '待機';
+  $('capture').classList.toggle('listening', s==='listen');
+  $('mic').setAttribute('aria-pressed', String(s==='listen'));
+  $('mic').setAttribute('aria-label', s==='listen' ? '停止語音輸入' : '開始語音輸入');
+  $('mic').innerHTML = s==='listen' ? SVG_STOP : SVG_MIC;
+  $('hint').textContent = s==='listen' ? HINT_LIVE : HINT_IDLE;
+}
+function notice(t){ $('notice').textContent = t || ''; $('notice').hidden = !t; }
+function updateLive(){ $('live').hidden = !interim; $('live').textContent = interim; }
+const NO_SR = '這個瀏覽器不支援直接語音辨識。可以改用鍵盤上的麥克風鍵說話，文字進到輸入欄後一樣會自動解析。Android 建議用 Chrome 開啟。';
+const NO_PERM = '麥克風權限被拒絕。請到手機的「設定 → 應用程式 → Chrome（或此 App）→ 權限」開啟麥克風，再按一次麥克風鍵。';
+function stopListen(){
+  want = false;
+  if(rec){ try{ rec.stop(); }catch(_){} }
+  interim = ''; updateLive(); updatePreview(); setState('idle');
+}
+function startListen(){
+  notice('');
+  if(!SR){ notice(NO_SR); pad.focus(); return; }
+  try{ rec = new SR(); }catch(_){ notice(NO_SR); return; }
+  rec.lang = 'zh-TW'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+  rec.onstart = () => setState('listen');
+  rec.onresult = e => {
+    let fin = '', tmp = '';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const r = e.results[i];
+      if(r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript;
+    }
+    interim = tmp;
+    if(fin.trim()) commitText(fin);
+    updateLive(); updatePreview();
+  };
+  rec.onerror = e => {
+    if(e.error==='no-speech' || e.error==='aborted') return;
+    want = false; setState('idle');
+    if(e.error==='not-allowed' || e.error==='service-not-allowed') notice(NO_PERM);
+    else if(e.error==='audio-capture') notice('找不到可用的麥克風，請確認裝置已連接。');
+    else if(e.error==='network') notice('語音辨識需要網路連線，請確認後再試一次。');
+    else notice('語音辨識中斷（' + e.error + '），請再按一次麥克風。');
+  };
+  rec.onend = () => {
+    interim = ''; updateLive(); updatePreview();
+    if(want){
+      if(Date.now() - lastStart < 400){ want = false; setState('idle'); notice('語音辨識無法持續，請再按一次麥克風。'); return; }
+      try{ lastStart = Date.now(); rec.start(); }catch(_){ want = false; setState('idle'); }
+    } else setState('idle');
+  };
+  want = true; lastStart = Date.now();
+  try{ rec.start(); }catch(_){ want = false; notice(NO_SR); }
+}
+$('mic').addEventListener('click', () => { if(want) stopListen(); else startListen(); });
+
+/* ---------- 提醒 ---------- */
+let alerts = [], actx = null;
+function unlockAudio(){
+  try{
+    if(!actx){ const AC = window.AudioContext || window.webkitAudioContext; if(AC) actx = new AC(); }
+    if(actx && actx.state==='suspended') actx.resume();
+  }catch(_){}
+}
+['pointerdown','keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, {passive:true}));
+function beep(){
+  try{
+    if(navigator.vibrate) navigator.vibrate([200,100,200]);
+    if(!actx || actx.state!=='running') return;
+    const t = actx.currentTime;
+    [0,.24,.48].forEach((o,i) => {
+      const osc = actx.createOscillator(), g = actx.createGain();
+      osc.type = 'sine'; osc.frequency.value = i===1 ? 1046 : 784;
+      g.gain.setValueAtTime(0.0001, t+o);
+      g.gain.linearRampToValueAtTime(.2, t+o+.02);
+      g.gain.exponentialRampToValueAtTime(.001, t+o+.2);
+      osc.connect(g); g.connect(actx.destination);
+      osc.start(t+o); osc.stop(t+o+.22);
+    });
+  }catch(_){}
+}
+function targetMs(it){
+  if(!it.date) return null;
+  const [y,m,d] = it.date.split('-').map(Number);
+  let hh = 9, mm = 0;
+  if(it.time) [hh,mm] = it.time.split(':').map(Number);
+  return new Date(y,m-1,d,hh,mm).getTime();
+}
+async function sysNotify(list){
+  try{
+    if(typeof Notification==='undefined' || Notification.permission!=='granted') return;
+    const opts = {body:list.map(i => i.text).join('\n'), tag:'voice-todo', renotify:true, icon:'icon-192.png', badge:'icon-192.png'};
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if(reg && reg.showNotification) await reg.showNotification('待辦提醒', opts);
+    else new Notification('待辦提醒', opts);
+  }catch(_){}
+}
+function syncNotif(){
+  let ok = false;
+  try{ ok = typeof Notification!=='undefined' && Notification.permission==='default'; }catch(_){}
+  $('notifBtn').hidden = !ok;
+}
+function syncRemUi(){ $('remOn').checked = remOn; $('lead').value = String(lead); $('calAuto').checked = calAuto; syncNotif(); }
+function renderRemind(){
+  const ul = $('remList');
+  $('remind').hidden = alerts.length===0;
+  document.title = alerts.length ? '(' + alerts.length + ') 待辦提醒' : '語音待辦';
+  ul.replaceChildren(...alerts.map(a => h('li',{class:'remind-item'},
+    h('div',{class:'rtxt'}, h('span',null,a.text), a.label ? h('span',{class:'tag'},a.label) : null),
+    h('div',{class:'ractions'},
+      h('button',{class:'btn primary',type:'button',onclick:() => alertDone(a)}, a.id ? '完成' : '關閉'),
+      a.id ? h('button',{class:'btn',type:'button',onclick:() => alertSnooze(a)}, '5 分鐘後再提醒') : null,
+      a.id ? h('button',{class:'btn',type:'button',onclick:() => dropAlert(a)}, '知道了') : null))));
+}
+function dropAlert(a){ alerts = alerts.filter(x => x!==a); renderRemind(); }
+function alertDone(a){
+  if(a.id){ const it = items.find(x => x.id===a.id); if(it){ it.done = true; render(); persist(); } }
+  dropAlert(a);
+}
+function alertSnooze(a){
+  const it = items.find(x => x.id===a.id);
+  if(it){ it.snooze = Date.now() + 5*60000; persist(); }
+  dropAlert(a);
+}
+function showAlerts(list){ renderRemind(); beep(); sysNotify(list); }
+function checkReminders(){
+  if(!remOn) return;
+  const now = Date.now(), today = startOfDay(new Date()), today0 = today.getTime();
+  let changed = false; const newly = [];
+  for(const it of items){
+    if(it.done || !it.date) continue;
+    const t = targetMs(it); if(t==null) continue;
+    const snoozed = !!it.snooze;
+    if(it.reminded && !snoozed) continue;
+    const at = snoozed ? it.snooze : t - (it.time ? lead*60000 : 0);
+    if(now < at) continue;
+    const stale = !snoozed && (it.time ? now - t > 3600000 : t < today0);
+    it.reminded = now; delete it.snooze; changed = true;
+    if(stale) continue;
+    if(!alerts.some(a => a.id===it.id)){
+      const due = fmtDue(it, today);
+      alerts.push({id:it.id, text:it.text, label: due ? due.label : ''});
+      newly.push(it);
+    }
+  }
+  if(changed) persist();
+  if(newly.length) showAlerts(newly);
+}
+$('remOn').addEventListener('change', e => { remOn = e.target.checked; persist(); checkReminders(); });
+$('lead').addEventListener('change', e => { lead = +e.target.value; persist(); });
+$('remAll').addEventListener('click', () => { alerts = []; renderRemind(); });
+$('testRem').addEventListener('click', () => {
+  unlockAudio();
+  alerts.push({id:null, text:'這是測試提醒，確認提示音與視窗正常。', label:'現在'});
+  showAlerts([{text:'這是測試提醒'}]);
+});
+$('notifBtn').addEventListener('click', () => {
+  try{
+    Notification.requestPermission().then(p => {
+      syncNotif();
+      if(p!=='granted') toast('未允許系統通知，App 開著時仍會跳出提醒');
+    }).catch(syncNotif);
+  }catch(_){ syncNotif(); }
+});
+document.addEventListener('keydown', e => { if(e.key==='Escape'){ if(!$('remind').hidden){ alerts = []; renderRemind(); } $('menu').hidden = true; } });
+document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible'){ paintDate(); render(); checkReminders(); } });
+
+/* ---------- 清單控制 ---------- */
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { filter = b.dataset.f; render(); }));
+$('clearDone').addEventListener('click', () => {
+  const gone = items.filter(x => x.done);
+  items = items.filter(x => !x.done);
+  render(); persist();
+  toast('已清除 ' + gone.length + ' 項完成事項', () => { items = items.concat(gone); render(); persist(); });
+});
+const EXAMPLES = [
+  '明天下午三點跟客戶開會，還有下週一前寄出報價單',
+  '後天上午十點確認廠商報價，然後週五前把請款單交給財務',
+  '今天下班前回覆王經理的信，緊急'
+];
+$('chips').replaceChildren(...EXAMPLES.map(t => h('button',{class:'chip',type:'button',onclick:() => {
+  clearTimeout(autoTimer); pad.value = t; updatePreview(); pad.focus();
+}}, t)));
+
+/* ---------- 設定 / 備份 ---------- */
+$('menuBtn').addEventListener('click', () => { $('menu').hidden = false; });
+$('menuClose').addEventListener('click', () => { $('menu').hidden = true; });
+$('menu').addEventListener('click', e => { if(e.target===$('menu')) $('menu').hidden = true; });
+$('calAuto').addEventListener('change', e => { calAuto = e.target.checked; persist(); });
+$('exportBtn').addEventListener('click', async () => {
+  const name = '語音待辦備份_' + iso(new Date()) + '.json';
+  const blob = new Blob([JSON.stringify(body(), null, 2)], {type:'application/json'});
+  try{
+    const file = new File([blob], name, {type:'application/json'});
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:name}); return; }
+  }catch(e){ if(e && e.name==='AbortError') return; }
+  const a = h('a',{href:URL.createObjectURL(blob), download:name});
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+$('importBtn').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if(!f) return;
+  try{
+    const d = JSON.parse(await f.text());
+    if(!d || !Array.isArray(d.items)) throw 0;
+    if(!confirm('匯入會取代目前的 ' + items.length + ' 筆待辦，改成備份檔的 ' + d.items.length + ' 筆。確定嗎？')) return;
+    const before = body();
+    applyData(d); persist(); render(); syncRemUi(); $('auto').checked = auto;
+    $('menu').hidden = true;
+    toast('已匯入 ' + items.length + ' 筆', () => { applyData(before); persist(); render(); syncRemUi(); });
+  }catch(_){ toast('這個檔案不是語音待辦的備份檔'); }
+});
+$('verTxt').textContent = '語音待辦 v' + VERSION;
+
+/* ---------- 安裝 ---------- */
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+$('installHelp').textContent = standalone ? '已經是安裝好的 App。'
+  : isIOS ? '用 Safari 開啟此頁，按下方「分享」→「加入主畫面」。'
+  : '用 Chrome 開啟此頁，按右上角「⋮」→「加到主畫面」或「安裝應用程式」。';
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; $('installBtn').hidden = false; });
+$('installBtn').addEventListener('click', async () => {
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  try{ await deferredPrompt.userChoice; }catch(_){}
+  deferredPrompt = null; $('installBtn').hidden = true;
+});
+window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('已安裝到主畫面'); });
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => {
+    if(e.data === 'updated') toast('App 已更新，重新開啟後套用');
+  });
+}
+
+/* ---------- 啟動 ---------- */
+loadLocal();
+$('auto').checked = auto;
+setState('idle');
+updatePreview();
+render();
+syncRemUi();
+checkReminders();
+setInterval(checkReminders, 15000);
+setInterval(() => { if(!editing && !dueEditing && document.visibilityState==='visible') render(); }, 60000);
+})();
+</script>
+</body>
+</html>
