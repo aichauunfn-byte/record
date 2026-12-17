@@ -30,10 +30,10 @@
     var ym = monthNav(v), list = f.monthList(ym.y, ym.m), dc = f.dispCur(), t = f.totals(list), net = t.inc - t.exp;
     var label = UI.filterAcct ? '結餘（' + f.acctName(UI.filterAcct) + '）' : (f.foreignCurs().length ? '結餘（折台幣）' : '結餘');
     if (UI.filterWho !== null) label = '花在「' + (UI.filterWho === '__none' ? '未指定' : UI.filterWho) + '」';
-    v.append(h('div', { class: 'summary' },
-      h('div', {}, h('small', {}, '支出'), h('b', { class: 'exp' }, fmt(t.exp, dc))),
-      h('div', {}, h('small', {}, '收入'), h('b', { class: 'inc' }, fmt(t.inc, dc))),
-      h('div', {}, h('small', {}, label), h('b', { class: net < 0 && UI.filterWho === null ? 'exp' : '' }, UI.filterWho !== null ? fmt(t.exp, dc) : sfmt(net, dc)))));
+    v.append(h('div', { class: 'summary big' },
+      h('div', {}, h('small', {}, '總收入'), h('b', { class: 'inc' }, fmt(t.inc, dc))),
+      h('div', {}, h('small', {}, '總支出'), h('b', { class: 'exp' }, fmt(t.exp, dc))),
+      h('div', { class: 'net' }, h('small', {}, label), h('b', { class: net < 0 && UI.filterWho === null ? 'exp' : '' }, UI.filterWho !== null ? fmt(t.exp, dc) : sfmt(net, dc)))));
     if (!UI.filterAcct && list.some(f.lacksRate)) v.append(h('p', { class: 'hint warn' }, '有外幣紀錄缺少匯率，這些金額未計入台幣合計。請到「基本資料」設定匯率。'));
 
     // 篩選

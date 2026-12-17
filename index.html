@@ -142,6 +142,14 @@ dialog .btns{position:sticky;bottom:-18px;background:var(--card);padding-top:8px
 dialog select,dialog input[type=date]{font-size:16px}
 select{appearance:auto}
 .iconbtn:disabled{opacity:.35}
+/* 首頁月合計：總收入、總支出放大，結餘在下方一整列 */
+.summary.big{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.summary.big div{padding:14px 6px;min-width:0}
+.summary.big small{font-size:14px;margin-bottom:4px}
+.summary.big b{font-size:clamp(17px,5vw,28px);letter-spacing:-.01em;font-weight:700}
+.summary.big .net{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;padding:10px 14px}
+.summary.big .net small{margin:0}
+.summary.big .net b{font-size:18px}
 </style>
 </head>
 <body>
