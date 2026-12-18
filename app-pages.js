@@ -648,7 +648,7 @@
     // 備份
     var bb = sec('資料備份');
     bb.append(h('p', { class: 'hint' }, '資料存在這支手機的瀏覽器裡。換手機或清除瀏覽資料前，請先匯出備份；試算表也會保留每一筆紀錄。'));
-    var file = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: function () {
+    var file = h('input', { type: 'file', style: 'display:none', onchange: function () {
       var fl = this.files[0]; if (!fl) return;
       var rd = new FileReader();
       rd.onload = function () {
