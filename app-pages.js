@@ -659,7 +659,7 @@
           }
           if (!confirm('改用備份「取代」這支手機上的所有資料，確定嗎？')) return;
           u.store('rec.v3', o); location.reload();
-        } catch (x) { toast('這不是有效的備份檔'); }
+        } catch (x) { toast(x === 0 || x instanceof SyntaxError ? '這不是有效的備份檔（貼上的內容可能不完整，共 ' + String(txt).length + ' 字）' : '匯入時發生錯誤：' + (x && x.message || x)); }
     }
     var file = h('input', { type: 'file', accept: '*/*', style: 'display:none', onchange: function () {
       var fl = this.files[0]; if (!fl) return;
@@ -696,7 +696,7 @@
         D.entries.forEach(function (e) { e.synced = false; }); u.store('rec.snap', ''); f.saveAll(true); R.render(); R.sync(false);
       })));
     v.append(bb);
-    v.append(h('p', { class: 'hint center' }, '隨手記帳 · 版本 3'));
+    v.append(h('p', { class: 'hint center' }, '隨手記帳 · 版本 3 · 更新 12/18 09:50'));
   }
 
   function openFam(m) {

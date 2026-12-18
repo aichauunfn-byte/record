@@ -574,9 +574,22 @@
         st.note = text; draw();
         toast(p.amount ? '已辨識：' + text : '沒聽到金額，請手動輸入');
       };
-      rec.onerror = function (e) { toast(e.error === 'not-allowed' ? '麥克風被拒絕，請在瀏覽器網站設定中允許' : '語音辨識失敗：' + e.error); };
-      rec.onend = function () { rec = null; var b = $('voiceBtn'); if (b) { b.classList.remove('listening'); b.textContent = '🎤 語音輸入'; } };
-      try { rec.start(); } catch (e) { rec = null; }
+      var started = false, me = rec;
+      btn.textContent = '⏳ 啟動麥克風中…';
+      var guard = setTimeout(function () {
+        if (started || rec !== me) return;
+        try { me.abort(); } catch (x) {}
+        rec = null; btn.classList.remove('listening'); btn.textContent = '🎤 語音輸入';
+        toast('語音沒有啟動：請確認已允許麥克風，且手機有安裝 Google App（語音辨識需要它）');
+      }, 4000);
+      var onstart0 = rec.onstart; rec.onstart = function () { started = true; clearTimeout(guard); onstart0(); };
+      rec.onerror = function (e) {
+        clearTimeout(guard);
+        var m = { 'not-allowed': '麥克風被拒絕：請到手機「設定 → 應用程式 → Chrome → 權限」允許麥克風', 'service-not-allowed': '這個瀏覽器不允許語音辨識，請改用 Chrome 開啟', 'no-speech': '沒有聽到聲音，請再按一次並直接說', 'audio-capture': '找不到麥克風（藍牙耳機可能占用中）', 'network': '語音辨識需要網路，請確認已連線' };
+        toast(m[e.error] || '語音辨識失敗：' + e.error);
+      };
+      rec.onend = function () { clearTimeout(guard); rec = null; var b = $('voiceBtn'); if (b) { b.classList.remove('listening'); b.textContent = '🎤 語音輸入'; } };
+      try { rec.start(); } catch (e) { clearTimeout(guard); rec = null; btn.textContent = '🎤 語音輸入'; toast('語音無法啟動：' + (e.message || e)); }
     }
     draw();
     return { redraw: draw };
