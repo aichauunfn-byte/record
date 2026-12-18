@@ -441,14 +441,14 @@
       tabs.style.gridTemplateColumns = 'repeat(' + (opts.inline ? 4 : 3) + ',1fr)';
       host.append(tabs);
 
-      if (opts.inline && (window.SpeechRecognition || window.webkitSpeechRecognition)) {
+      if (opts.inline && (window.SpeechRecognition || window.webkitSpeechRecognition) && !/SamsungBrowser/i.test(navigator.userAgent)) {
         host.append(h('button', { type: 'button', class: 'voice', id: 'voiceBtn', onclick: voice }, '🎤 語音輸入'),
           h('p', { class: 'hint' }, '按下後直接說，例如「午餐 120 國泰卡」。'));
       }
       if (opts.inline) {
         var said = h('input', { type: 'text', enterkeyhint: 'done', placeholder: '⌨️ 點這裡，按鍵盤上的 🎤 說一句話', autocomplete: 'off',
           onchange: function () { var t = this.value.trim(); if (t) applyText(t); } });
-        host.append(h('div', {}, h('label', {}, '用鍵盤語音（上面的按鈕不能用時）'), said,
+        host.append(h('div', {}, h('label', {}, /SamsungBrowser/i.test(navigator.userAgent) ? '語音輸入（用鍵盤上的麥克風）' : '用鍵盤語音（上面的按鈕不能用時）'), said,
           h('p', { class: 'hint' }, '說完或打完按「完成」，會自動填入金額、分類和帳戶。')));
       }
       if (!D.accounts.length) { host.append(h('p', { class: 'hint' }, '請先到「帳戶」頁新增一個帳戶，才能記帳。')); return; }

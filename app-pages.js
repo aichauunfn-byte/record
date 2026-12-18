@@ -697,7 +697,7 @@
         D.entries.forEach(function (e) { e.synced = false; }); u.store('rec.snap', ''); f.saveAll(true); R.render(); R.sync(false);
       })));
     v.append(bb);
-    v.append(h('p', { class: 'hint center' }, '隨手記帳 · 版本 3 · 更新 12/18 10:20'));
+    v.append(h('p', { class: 'hint center' }, '隨手記帳 · 版本 3 · 更新 12/18 10:30'));
   }
 
   function openFam(m) {
