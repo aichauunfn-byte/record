@@ -648,12 +648,9 @@
     // 備份
     var bb = sec('資料備份');
     bb.append(h('p', { class: 'hint' }, '資料存在這支手機的瀏覽器裡。換手機或清除瀏覽資料前，請先匯出備份；試算表也會保留每一筆紀錄。'));
-    var file = h('input', { type: 'file', style: 'display:none', onchange: function () {
-      var fl = this.files[0]; if (!fl) return;
-      var rd = new FileReader();
-      rd.onload = function () {
+    function importText(txt) {
         try {
-          var o = JSON.parse(rd.result); if (!o || !Array.isArray(o.e)) throw 0;
+          var o = JSON.parse(String(txt).replace(/^\uFEFF/, '').trim()); if (!o || !Array.isArray(o.e)) throw 0;
           var has = D.entries.length || D.policies.length || D.family.length || D.accounts.some(function (a) { return f.usesAcct(a.id) || a.opening; });
           if (!has || confirm('要「合併」嗎？\n\n確定：保留這支手機上的資料，只加入備份裡沒有的帳戶、紀錄、保單和家人。\n取消：下一步可以選擇改用備份取代全部資料。')) {
             var n = mergeBackup(o); f.saveAll(); R.render(); R.sync(true);
@@ -663,12 +660,37 @@
           if (!confirm('改用備份「取代」這支手機上的所有資料，確定嗎？')) return;
           u.store('rec.v3', o); location.reload();
         } catch (x) { toast('這不是有效的備份檔'); }
-      };
+    }
+    var file = h('input', { type: 'file', accept: '*/*', style: 'display:none', onchange: function () {
+      var fl = this.files[0]; if (!fl) return;
+      var rd = new FileReader();
+      rd.onload = function () { importText(rd.result); };
       rd.readAsText(fl);
+      this.value = '';
     } });
+    function backupText() { return JSON.stringify({ e: D.entries, a: D.accounts, p: D.policies, f: D.family, r: D.rates }); }
+    function pasteDlg() {
+      R.openDlg('貼上備份文字', function (b) {
+        var ta = h('textarea', { rows: 8, placeholder: '把備份文字貼在這裡（{"e":[... 開頭）', style: 'width:100%;box-sizing:border-box' });
+        b.append(h('p', { class: 'hint' }, '手機選不到檔案時用這個：在舊手機按「複製備份文字」，再貼到這裡。'), ta,
+          h('div', { class: 'btns' },
+            h('button', { onclick: function () {
+              if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) { ta.value = t; }, function () { toast('請長按輸入框選「貼上」'); });
+              else toast('請長按輸入框選「貼上」');
+            } }, '從剪貼簿貼上'),
+            h('button', { class: 'primary', onclick: function () { var t = ta.value; if (!t.trim()) return toast('還沒有貼上內容'); R.closeDlg(); importText(t); } }, '匯入')));
+      });
+    }
     bb.append(h('div', { class: 'btnrow' },
-      btn('匯出備份', '', function () { R.download('隨手記帳備份-' + u.today() + '.json', JSON.stringify({ e: D.entries, a: D.accounts, p: D.policies, f: D.family, r: D.rates }), 'application/json'); }),
+      btn('匯出備份', '', function () { R.download('隨手記帳備份-' + u.today() + '.json', backupText(), 'application/json'); }),
       btn('匯入備份', '', function () { file.click(); })), file,
+      h('div', { class: 'btnrow' },
+        btn('複製備份文字', '', function () {
+          var t = backupText();
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast('已複製，可以貼到另一支手機的「貼上備份文字」'); }, function () { toast('複製失敗，請改用匯出備份'); });
+          else toast('這個瀏覽器不支援複製，請改用匯出備份');
+        }),
+        btn('貼上備份文字', '', pasteDlg)),
       h('div', { class: 'btnrow' }, btn('全部重新同步到試算表', '', function () {
         if (!confirm('把所有紀錄重新送一次到試算表？（相同 ID 的列會被更新，不會重複）')) return;
         D.entries.forEach(function (e) { e.synced = false; }); u.store('rec.snap', ''); f.saveAll(true); R.render(); R.sync(false);
