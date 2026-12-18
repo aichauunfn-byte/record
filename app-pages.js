@@ -617,6 +617,34 @@
     }
     v.append(rb);
 
+    // 合併備份：保留手機上的資料，只加入沒有的項目；同名帳戶、同名家人視為同一個
+    function mergeBackup(o) {
+      var n = { e: 0, a: 0, p: 0, f: 0 }, map = {};
+      var byName = {}; D.accounts.forEach(function (a) { byName[f.fullName(a) + '|' + (a.cur || 'TWD')] = a.id; });
+      var ids = {}; D.accounts.forEach(function (a) { ids[a.id] = 1; });
+      (o.a || []).forEach(function (a) {
+        if (ids[a.id]) { map[a.id] = a.id; return; }
+        var k = f.fullName(a) + '|' + (a.cur || 'TWD');
+        if (byName[k]) { map[a.id] = byName[k]; return; }
+        var c = Object.assign({}, a); if (!c.cur) c.cur = 'TWD';
+        D.accounts.push(c); map[a.id] = c.id; byName[k] = c.id; ids[c.id] = 1; n.a++;
+      });
+      D.accounts.forEach(function (a) { if (a.payAcct && map[a.payAcct]) a.payAcct = map[a.payAcct]; });
+      function m(id) { return id && map[id] ? map[id] : id; }
+      var names = {}; D.family.forEach(function (x) { names[x.name] = 1; });
+      (o.f || []).forEach(function (x) { if (x.name && !names[x.name]) { D.family.push(Object.assign({}, x)); names[x.name] = 1; n.f++; } });
+      var pids = {}; D.policies.forEach(function (x) { pids[x.id] = 1; });
+      (o.p || []).forEach(function (x) { if (pids[x.id]) return; var c = Object.assign({}, x); c.acct = m(c.acct); D.policies.push(c); n.p++; });
+      var eids = {}; D.entries.forEach(function (x) { eids[x.id] = 1; });
+      (o.e || []).forEach(function (x) {
+        if (eids[x.id]) return;
+        var c = Object.assign({}, x, { synced: false });
+        if (c.type === 'transfer') { c.from = m(c.from); c.to = m(c.to); } else c.acct = m(c.acct);
+        D.entries.push(c); n.e++;
+      });
+      var r = o.r || {}; Object.keys(r).forEach(function (k) { if (!(D.rates[k] > 0) && r[k] > 0) D.rates[k] = r[k]; });
+      return n;
+    }
     // 備份
     var bb = sec('資料備份');
     bb.append(h('p', { class: 'hint' }, '資料存在這支手機的瀏覽器裡。換手機或清除瀏覽資料前，請先匯出備份；試算表也會保留每一筆紀錄。'));
@@ -626,7 +654,13 @@
       rd.onload = function () {
         try {
           var o = JSON.parse(rd.result); if (!o || !Array.isArray(o.e)) throw 0;
-          if (!confirm('匯入會取代目前這支手機上的所有資料，確定嗎？')) return;
+          var has = D.entries.length || D.policies.length || D.family.length || D.accounts.some(function (a) { return f.usesAcct(a.id) || a.opening; });
+          if (!has || confirm('要「合併」嗎？\n\n確定：保留這支手機上的資料，只加入備份裡沒有的帳戶、紀錄、保單和家人。\n取消：下一步可以選擇改用備份取代全部資料。')) {
+            var n = mergeBackup(o); f.saveAll(); R.render(); R.sync(true);
+            toast('已合併：紀錄 ' + n.e + ' 筆、帳戶 ' + n.a + ' 個、保單/分期 ' + n.p + ' 筆、家人 ' + n.f + ' 位');
+            return;
+          }
+          if (!confirm('改用備份「取代」這支手機上的所有資料，確定嗎？')) return;
           u.store('rec.v3', o); location.reload();
         } catch (x) { toast('這不是有效的備份檔'); }
       };
