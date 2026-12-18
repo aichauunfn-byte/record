@@ -661,6 +661,7 @@
           u.store('rec.v3', o); location.reload();
         } catch (x) { toast(x === 0 || x instanceof SyntaxError ? '這不是有效的備份檔（貼上的內容可能不完整，共 ' + String(txt).length + ' 字）' : '匯入時發生錯誤：' + (x && x.message || x)); }
     }
+    R.importText = importText;
     var file = h('input', { type: 'file', accept: '*/*', style: 'display:none', onchange: function () {
       var fl = this.files[0]; if (!fl) return;
       var rd = new FileReader();
@@ -696,7 +697,7 @@
         D.entries.forEach(function (e) { e.synced = false; }); u.store('rec.snap', ''); f.saveAll(true); R.render(); R.sync(false);
       })));
     v.append(bb);
-    v.append(h('p', { class: 'hint center' }, '隨手記帳 · 版本 3 · 更新 12/18 09:50'));
+    v.append(h('p', { class: 'hint center' }, '隨手記帳 · 版本 3 · 更新 12/18 10:00'));
   }
 
   function openFam(m) {
@@ -760,6 +761,19 @@
   if (!D.family.length && !D.policies.length) { /* 新使用者：保持空白 */ }
   f.autoRecordPolicies();
   R.render();
+  // 從連結匯入：網址 #import=<deflate-raw + base64url>（# 後面的內容不會送到伺服器）
+  (function () {
+    var m = /[#&]import=([A-Za-z0-9_-]+)/.exec(location.hash);
+    if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    UI.tab = 'info'; R.render();
+    try {
+      var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), bytes = new Uint8Array(b.length);
+      for (var i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i);
+      new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()
+        .then(function (t) { R.importText(t); }, function (e) { toast('連結裡的備份讀取失敗：' + (e && e.message || e)); });
+    } catch (e) { toast('連結裡的備份讀取失敗：' + (e && e.message || e)); }
+  })();
   if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   R.sync(true);
 })();
