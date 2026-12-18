@@ -444,8 +444,12 @@
       if (opts.inline && (window.SpeechRecognition || window.webkitSpeechRecognition)) {
         host.append(h('button', { type: 'button', class: 'voice', id: 'voiceBtn', onclick: voice }, '🎤 語音輸入'),
           h('p', { class: 'hint' }, '按下後直接說，例如「午餐 120 國泰卡」。'));
-      } else if (opts.inline) {
-        host.append(h('p', { class: 'hint' }, '這個瀏覽器不支援語音辨識，請改用鍵盤上的麥克風。'));
+      }
+      if (opts.inline) {
+        var said = h('input', { type: 'text', enterkeyhint: 'done', placeholder: '⌨️ 點這裡，按鍵盤上的 🎤 說一句話', autocomplete: 'off',
+          onchange: function () { var t = this.value.trim(); if (t) applyText(t); } });
+        host.append(h('div', {}, h('label', {}, '用鍵盤語音（上面的按鈕不能用時）'), said,
+          h('p', { class: 'hint' }, '說完或打完按「完成」，會自動填入金額、分類和帳戶。')));
       }
       if (!D.accounts.length) { host.append(h('p', { class: 'hint' }, '請先到「帳戶」頁新增一個帳戶，才能記帳。')); return; }
 
@@ -558,6 +562,15 @@
       });
       return { amount: amount, acc: acc, cat: cat, income: /薪水|薪資|收入|入帳|獎金|收到/.test(t) };
     }
+    function applyText(text) {
+      var p = parseSpeech(text);
+      if (p.income && st.type === 'expense') { st.type = 'income'; st.cat = '薪資'; }
+      if (p.amount) st.amount = String(p.amount);
+      if (p.cat && st.type === 'expense') st.cat = p.cat;
+      if (p.acc) st.acc = p.acc, st.acct = p.acc;
+      st.note = text; draw();
+      toast(p.amount ? '已辨識：' + text : '沒聽到金額，請手動輸入');
+    }
     function voice() {
       var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) return;
@@ -566,13 +579,7 @@
       var btn = $('voiceBtn');
       rec.onstart = function () { btn.classList.add('listening'); btn.textContent = '🎙 聆聽中…（再按一次停止）'; };
       rec.onresult = function (ev) {
-        var text = ev.results[0][0].transcript, p = parseSpeech(text);
-        if (p.income && st.type === 'expense') { st.type = 'income'; st.cat = '薪資'; }
-        if (p.amount) st.amount = String(p.amount);
-        if (p.cat && st.type === 'expense') st.cat = p.cat;
-        if (p.acc) st.acc = p.acc, st.acct = p.acc;
-        st.note = text; draw();
-        toast(p.amount ? '已辨識：' + text : '沒聽到金額，請手動輸入');
+        applyText(ev.results[0][0].transcript);
       };
       var started = false, me = rec;
       btn.textContent = '⏳ 啟動麥克風中…';
